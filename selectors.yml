@@ -1,0 +1,44 @@
+selectors:
+  # Step 1: Modified Views Feeding Tables
+  - name: modified_views_feeding_tables
+    definition:
+      union:
+        - intersection:
+            - state:modified
+            - "config.materialized:view"
+            - "+config.materialized:table"
+      # ensure table nodes downstream of modified views are included
+        - intersection:
+            - state:modified
+            - "config.materialized:table"
+            - "+config.materialized:view"
+
+  # Step 3: Just the modified MVs + Modified Views (--full-refresh)
+  - name: all_modified_views
+    description: "Only modified views: standard & materialized"
+    default: false
+    definition:
+      union:
+        - intersection:
+          - method: state
+            value: modified
+          - method: config.materialized
+            value: materialized_view
+        - intersection:
+          - method: state
+            value: modified
+          - method: config.materialized
+            value: view
+
+  # Step 2: Everything modified EXCEPT modified views + mvs
+  - name: before_modified_views
+    description: "Upstream deps and unrelated changes (exclude modified views)"
+    default: false
+    definition:
+      method: state
+      value: modified
+      exclude:
+        - method: selector
+          value: all_modified_views
+        - method: config.materialized
+          value: table
